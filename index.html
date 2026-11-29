@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RecallFlow — Build your focus</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#"><span class="brand-mark">r</span> recallflow</a>
+        <nav>
+          <button class="nav-item active" data-view="train"><span>◉</span> Train</button>
+          <button class="nav-item" data-view="progress"><span>↗</span> Progress</button>
+          <button class="nav-item" data-view="library"><span>▤</span> Library</button>
+        </nav>
+        <div class="sidebar-bottom"><div class="streak"><span>✦</span><div><b id="streak">1 day</b><small>current streak</small></div></div><button class="profile"><span>R</span> Rahul <i>⌄</i></button></div>
+      </aside>
+      <main>
+        <header><div class="crumb" id="phaseLabel">TODAY'S SESSION · <b>01 / 03</b></div><div class="header-right"><span class="dot"></span> adaptive mode <button class="help">?</button></div></header>
+        <section id="trainView" class="view">
+          <div id="setupScreen" class="stage setup-screen">
+            <div class="eyebrow">A small practice, every day</div><h1>Make room for<br><em>deeper attention.</em></h1><p>Read a short passage. Put it away. Recall what matters. Your next challenge responds to how you do.</p>
+            <div class="setup-card"><label>What would you like to explore?</label><div class="topic-grid" id="topicGrid"><button class="choice selected" data-topic="Mixed">✦ Mixed</button><button class="choice" data-topic="History">⌛ History</button><button class="choice" data-topic="Science">◌ Science</button><button class="choice" data-topic="Literature">☽ Literature</button></div><div class="difficulty-row"><div><label>Starting difficulty</label><small>Levels 1–10 determine the number of short passages to recall together.</small></div><div class="stepper"><button id="diffDown">−</button><b id="difficultyValue">3</b><button id="diffUp">+</button></div></div><div class="difficulty-row"><div><label>Minimum passages for the first challenge</label><small>Read them together, then recall them in one response. The higher of this and your level is used.</small></div><div class="stepper"><button id="countDown" aria-label="Fewer passages">−</button><b id="countValue">3</b><button id="countUp" aria-label="More passages">+</button></div></div><button class="primary wide" id="startBtn">Begin reading <span>→</span></button></div>
+          </div>
+          <div id="readingScreen" class="stage hidden">
+            <button class="back-home" id="backHome">← Back to home</button><div class="reading-meta"><span class="tag" id="topicTag">MIXED</span><span id="sourceLabel">A curated passage</span><div class="timer"><label for="timerMinutes">Optional timer</label> <input id="timerMinutes" type="number" min="0" max="10080" placeholder="min" aria-label="Minutes" disabled> <span>:</span> <input id="timerSeconds" type="number" min="0" max="604800" placeholder="sec" aria-label="Seconds" disabled> <span id="timer" aria-live="off">00:00</span> <button id="timerToggle" disabled>Start timer</button> <button id="timerReset" disabled>Reset</button></div></div>
+            <article id="passage" class="passage"></article>
+            <div class="reading-footer"><p id="readingHint">Read carefully. When you’re ready, the passage will disappear.</p><div><button class="primary hidden" id="retryBtn">Try again</button> <button class="primary" id="recallBtn">I’m ready to recall <span>→</span></button></div></div>
+          </div>
+          <div id="recallScreen" class="stage hidden">
+            <div class="eyebrow">THE PASSAGE IS NOW HIDDEN</div><h1>What stayed with you?</h1><p class="subcopy">Write freely in your own words. Capture the main idea, details, and connections you remember. Your passage and response are sent to Groq for evaluation.</p><div class="recall-box"><textarea id="recallText" placeholder="Start recalling here…" autofocus></textarea><div><span id="wordCount">0 words</span><span>⌘ ↵ to submit</span></div></div><p id="evalError" role="status"></p><button class="primary" id="submitBtn">Evaluate my recall <span>→</span></button>
+          </div>
+          <div id="feedbackScreen" class="stage hidden">
+            <div class="result-head"><div><div class="eyebrow">YOUR RECALL</div><h1 id="scoreHeadline">A strong start.</h1><p id="scoreSummary"></p><a id="sourceLink" target="_blank" rel="noopener noreferrer">Open the original book ↗</a></div><div class="score-ring"><span id="overallScore">0</span><small>/ 100</small></div></div>
+            <div class="metric-grid"><div><span>Main idea</span><b id="mainScore">0%</b><i><em id="mainBar"></em></i></div><div><span>Key concepts</span><b id="conceptScore">0%</b><i><em id="conceptBar"></em></i></div><div><span>Supporting detail</span><b id="detailScore">0%</b><i><em id="detailBar"></em></i></div><div><span>Accuracy</span><b id="accuracyScore">0%</b><i><em id="accuracyBar"></em></i></div></div>
+            <p>Logical understanding: <b id="logicalScore"></b></p><div class="feedback-columns"><div class="feedback-card good"><h3>✓ You captured</h3><ul id="capturedList"></ul></div><div class="feedback-card missed"><h3>↗ Worth revisiting</h3><ul id="missedList"></ul><h3>Possible incorrect claims</h3><ul id="incorrectList"></ul></div></div>
+            <div class="next-card"><div><span class="eyebrow">ADAPTIVE RECOMMENDATION</span><h2 id="nextMessage"></h2><p id="nextReason"></p></div><button class="primary" id="nextBtn">Next passage <span>→</span></button></div>
+          </div>
+        </section>
+        <section id="progressView" class="view hidden progress-view"><div class="eyebrow">YOUR PRACTICE</div><h1>Progress, not perfection.</h1><div class="stat-grid"><div><span>Average recall</span><b id="avgScore">—</b><small>across your sessions</small></div><div><span>Current level</span><b id="progressDifficulty">3</b><small>out of 10</small></div><div><span>Passages recalled</span><b id="attemptCount">0</b><small>keep the habit alive</small></div></div><div class="history-card"><h2>Recent attempts</h2><div id="historyList"><p class="empty">Your completed passages will appear here.</p></div></div></section>
+        <section id="libraryView" class="view hidden library-view"><div class="eyebrow">CONTENT LIBRARY</div><h1>Good material,<br><em>already waiting.</em></h1><p>RecallFlow draws from public-domain literature and open knowledge sources, then adapts it to your practice.</p><div class="source-list"><div><b>Project Gutenberg</b><span>Public-domain literature</span></div><div><b>Wikipedia</b><span>Open knowledge &amp; science</span></div><div><b>PoetryDB</b><span>Poetry &amp; imagery</span></div></div></section>
+      </main>
+    </div><script src="app.js"></script>
+  </body>
+</html>
