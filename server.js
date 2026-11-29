@@ -1,6 +1,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const passageTools = require('./passages');
 
 const root = __dirname;
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8' };
@@ -14,7 +15,7 @@ async function getText(url) {
   return response.text();
 }
 
-async function getPassage(topic, count, exclude) {
+async function getPassage(topic, length, difficulty, exclude) {
   const search = topic === 'History' ? 'history' : topic === 'Science' ? 'science' : 'fiction';
   const page = 1 + Math.floor(Math.random() * 5);
   const catalog = JSON.parse(await getText(`https://gutendex.com/books/?languages=en&copyright=false&search=${search}&page=${page}`));
@@ -28,15 +29,9 @@ async function getPassage(topic, count, exclude) {
       const start = text.search(/\*\*\*\s*START OF (?:THE |THIS )?PROJECT GUTENBERG/i);
       const end = text.search(/\*\*\*\s*END OF (?:THE |THIS )?PROJECT GUTENBERG/i);
       if (start >= 0) text = text.slice(text.indexOf('\n', start) + 1, end > start ? end : undefined);
-      const blocks = text.split(/\n\s*\n/).map(p => p.replace(/\s*\n\s*/g, ' ').trim());
-      const runs = [];
-      for (let i = 0; i <= blocks.length - count; i++) {
-        const group = blocks.slice(i, i + count);
-        if (group.every(p => p.length >= 80 && p.length <= 1800 && /[.!?]/.test(p) && !/^(chapter|contents|illustration|page )\b/i.test(p))) runs.push(group);
-      }
-      if (!runs.length) continue;
-      const paragraphs = runs[Math.floor(Math.random() * runs.length)];
-      return { id: String(book.id), title: book.title, author: (book.authors || []).map(a => a.name).join(', ') || 'Unknown author', sourceUrl: `https://www.gutenberg.org/ebooks/${book.id}`, text: paragraphs.join('\n\n'), paragraphs };
+      const excerpt = passageTools.select(text, length, difficulty);
+      if (!excerpt) continue;
+      return { id: String(book.id), title: book.title, author: (book.authors || []).map(a => a.name).join(', ') || 'Unknown author', sourceUrl: `https://www.gutenberg.org/ebooks/${book.id}`, ...excerpt };
     } catch (_) { /* Try another work when a source is unavailable. */ }
   }
   throw new Error('No suitable consecutive passage found. Please try again.');
@@ -66,13 +61,14 @@ async function getWikipedia(exclude) {
   throw new Error('No suitable article');
 }
 
-async function choosePassage(topic, count, exclude) {
-  const providers = topic === 'Literature' ? [() => getPassage(topic, count, exclude), () => getPoem(exclude)] : [() => getPassage(topic, count, exclude), () => getWikipedia(exclude), () => getPoem(exclude)];
+async function choosePassage(topic, length, difficulty, exclude) {
+  const fit = async provider => { const p = await provider(); const excerpt = passageTools.select(p.text, length, difficulty); if (!excerpt) throw new Error('Source does not contain a suitable excerpt'); return { ...p, ...excerpt }; };
+  const providers = topic === 'Literature' ? [() => getPassage(topic, length, difficulty, exclude), () => fit(() => getPoem(exclude))] : [() => getPassage(topic, length, difficulty, exclude), () => fit(() => getWikipedia(exclude)), () => fit(() => getPoem(exclude))];
   for (const provider of providers) {
     try { const passage = await provider(); passage.provider ||= 'Project Gutenberg'; passage.topic ||= topic; try { saveCache(passage); } catch (error) { console.error('Unable to save passage cache:', error.message); } return passage; }
     catch (error) { console.error('Passage provider failed:', error.message); }
   }
-  const cached = readCache().filter(p => !exclude.includes(p.id));
+  const cached = readCache().filter(p => !exclude.includes(p.id) && passageTools.select(p.text, length, difficulty));
   if (cached.length) return { ...cached[Math.floor(Math.random() * cached.length)], cached: true };
   throw new Error('All providers are unavailable and the cache has no unused passages.');
 }
@@ -97,8 +93,9 @@ http.createServer(async (req, res) => {
   }
   if (url.pathname === '/api/passage') {
     try {
-      const count = Math.max(1, Math.min(10, Number(url.searchParams.get('count')) || 1));
-      const passage = await choosePassage(url.searchParams.get('topic'), count, (url.searchParams.get('exclude') || '').split(','));
+      const length = Object.hasOwn(passageTools.ranges, url.searchParams.get('length')) ? url.searchParams.get('length') : 'medium';
+      const difficulty = Math.max(1, Math.min(10, Number(url.searchParams.get('difficulty')) || 3));
+      const passage = await choosePassage(url.searchParams.get('topic'), length, difficulty, (url.searchParams.get('exclude') || '').split(','));
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(JSON.stringify(passage));
     } catch (error) {
